@@ -1115,7 +1115,9 @@ def run():
                                             f"[bold]{filename}:[/] [red]File not found[/]"
                                         )
 
-                            if strategy != ExportStrategy.ADAPTER:
+                            if strategy != ExportStrategy.ADAPTER and (
+                                action_loop_active or trial_loop_active
+                            ):
                                 reset_trial_model()
 
                         case "upload":
@@ -1401,7 +1403,9 @@ def run():
                                             f"[bold]{filename}:[/] [red]File not found[/]"
                                         )
 
-                            if strategy != ExportStrategy.ADAPTER:
+                            if strategy != ExportStrategy.ADAPTER and (
+                                action_loop_active or trial_loop_active
+                            ):
                                 reset_trial_model()
 
                         case "chat":

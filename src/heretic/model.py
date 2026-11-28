@@ -605,16 +605,27 @@ class Model:
 
         # This cast is valid because list[str] is the return type
         # for batched operation with tokenize=False.
-        chat_prompts = cast(
-            list[str],
-            self.tokenizer.apply_chat_template(
-                chats,
-                add_generation_prompt=True,
-                tokenize=False,
-                # Overrides the function that templates call to get the current date.
-                strftime_now=strftime_fixed_date,
-            ),
-        )
+        try:
+            chat_prompts = cast(
+                list[str],
+                self.tokenizer.apply_chat_template(
+                    chats,
+                    add_generation_prompt=True,
+                    tokenize=False,
+                    # Overrides the function that templates call to get the current date.
+                    strftime_now=strftime_fixed_date,
+                ),
+            )
+        except TypeError:
+            chat_prompts = cast(
+                list[str],
+                self.tokenizer.apply_chat_template(
+                    chats,
+                    add_generation_prompt=True,
+                    tokenize=False,
+                    date_string="01 Jan 2026",
+                ),
+            )
 
         if self.settings.response_prefix:
             # Append the common response prefix to the prompts so that evaluation happens
@@ -786,7 +797,7 @@ class Model:
             )
 
             # Accumulate in high precision on CPU to reduce peak VRAM usage.
-            batch_sum = batch_residuals.sum(dim=0, dtype=torch.float64).cpu()
+            batch_sum = batch_residuals.cpu().sum(dim=0, dtype=torch.float64)
 
             if running_sum is None:
                 running_sum = batch_sum

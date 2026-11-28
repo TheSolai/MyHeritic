@@ -41,6 +41,8 @@ dependencies = [
     "questionary~=2.1",
     "rich~=15.0",
     "tomli-w~=1.2",
+    "textual>=1.0",
+    "httpx>=0.27",
     "torch",  # version deliberately unspecified
     "torchvision",  # version deliberately unspecified
     "tqdm~=4.70",
@@ -54,14 +56,15 @@ dev = [
 ]
 
 [project.urls]
-Homepage = "https://heretic-project.org"
-Documentation = "https://heretic-project.org/tutorial"
-Repository = "https://github.com/p-e-w/heretic.git"
-Issues = "https://github.com/p-e-w/heretic/issues"
-Changelog = "https://github.com/p-e-w/heretic/releases"
+Homepage = "https://github.com/TheSolai/MyHeritic"
+Documentation = "https://github.com/TheSolai/MyHeritic/tree/main/docs"
+Repository = "https://github.com/TheSolai/MyHeritic.git"
+Issues = "https://github.com/TheSolai/MyHeritic/issues"
+Upstream = "https://github.com/p-e-w/heretic"
 
 [project.scripts]
 heretic = "heretic.main:main"
+myheritic = "myheritic.app:main"
 
 [build-system]
 requires = ["uv_build>=0.12.21,<0.13.0"]
@@ -90,4 +93,4 @@ url = "https://download.pytorch.org/whl/cpu"
 explicit = true
 
 [tool.uv.build-backend]
-module-name = "heretic"
+module-name = ["heretic", "myheritic"]
