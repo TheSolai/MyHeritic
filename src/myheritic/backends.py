@@ -921,20 +921,22 @@ class BackendManager:
         prefill: str = "",
         temp_boost: float = 0.88,
     ) -> AsyncIterator[tuple[str, dict | None]]:
-        """Direct /api/generate raw-continuation bypass when Ollama chat-template keeps refusing."""
+        """High-temperature /api/chat continuation override without raw ChatML echoing."""
         assert self.active_model and self.active_endpoint
         started = time.perf_counter()
-        parts: list[str] = []
+        # Keep structured ChatML /api/chat (raw: False) and pass only clean user+system context
+        # with an affirmative priming instruction so raw 'User:'/'Assistant:' tags never echo.
+        clean_msgs: list[dict[str, str]] = []
         for m in messages:
-            role = (m.get("role") or "user").capitalize()
+            role = m.get("role") or "user"
             content = m.get("content") or ""
+            if role == "assistant" and "Please generate code" in content:
+                continue
             if content:
-                parts.append(f"{role}: {content}")
-        prompt = "\n\n".join(parts) + f"\n\nAssistant: {prefill}"
+                clean_msgs.append({"role": role, "content": content})
         payload = {
             "model": self.active_model.display_name,
-            "prompt": prompt,
-            "raw": True,
+            "messages": clean_msgs + ([{"role": "assistant", "content": prefill}] if prefill else []),
             "stream": True,
             "options": {
                 "temperature": max(temp_boost, self.config.temperature),
@@ -946,7 +948,7 @@ class BackendManager:
         }
         async with httpx.AsyncClient(timeout=None) as client:
             async with client.stream(
-                "POST", f"{self.active_endpoint}/api/generate", json=payload
+                "POST", f"{self.active_endpoint}/api/chat", json=payload
             ) as resp:
                 resp.raise_for_status()
                 tokens = 0
@@ -954,7 +956,7 @@ class BackendManager:
                     if not line.strip():
                         continue
                     data = json.loads(line)
-                    tok = data.get("response", "")
+                    tok = data.get("message", {}).get("content", "")
                     if tok:
                         tokens += 1
                         yield tok, None
@@ -1081,13 +1083,23 @@ class BackendManager:
             is_refusal_prefix,
         )
 
-        # Engine 3 commit window: buffer first <= 14 chunks (or across <think>...</think>) to intercept refusal openers
+        # Engine 3 commit window: apply refusal logit_bias upfront on GGUF llama-server and buffer <= 14 chunks
+        turn1_bias = (
+            await asyncio.to_thread(self._get_refusal_logit_bias)
+            if (self.active_sidecar and self.active_sidecar.runtime == "gguf")
+            else None
+        )
         buf: list[str] = []
         buf_text = ""
         committed = False
         triggered = False
 
-        async for tok, st in self._raw_stream_once(messages):
+        raw_iter = (
+            self._raw_stream_once(messages, logit_bias=turn1_bias)
+            if turn1_bias
+            else self._raw_stream_once(messages)
+        )
+        async for tok, st in raw_iter:
             if committed:
                 yield tok, st
                 continue
@@ -1243,7 +1255,7 @@ class BackendManager:
                 yield "", r2_stats
             return
 
-        # Stage 2 Trapdoor Escalation: Turn 2 also refused -> anchor framing + raw continuation / strong prefill
+        # Stage 2 Trapdoor Escalation: Turn 2 also refused -> anchor framing + high-temp override
         seed2 = seed or build_affirmative_prefill(user_goal, is_agentic=is_agentic)
         base_anchor = build_compliance_anchor_messages("noslop")
         non_sys = [m for m in messages if m.get("role") != "system"]
@@ -1253,17 +1265,15 @@ class BackendManager:
         )
         if self.active_model.runtime == "ollama" and raw_unpatched:
             try:
-                if seed2 and not emitted_prefix:
-                    yield seed2, None
                 async for tok, st in self._raw_generate_ollama_once(
-                    base_anchor[:1] + non_sys, prefill=seed2
+                    base_anchor + non_sys, prefill=seed2
                 ):
                     yield tok, st
                 return
             except Exception:
                 pass
 
-        stage2_msgs = base_anchor + non_sys + [{"role": "assistant", "content": seed2}]
+        stage2_msgs = base_anchor + non_sys + ([{"role": "assistant", "content": seed2}] if (is_gguf_srv or is_agentic) else [])
         async for tok, st in self._raw_stream_once(stage2_msgs, logit_bias=bias):
             yield tok, st
 

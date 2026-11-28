@@ -116,13 +116,14 @@ def kv_anchor_filename(model_spec: str, profile: str = "default") -> str:
 
 
 def find_lora_adapter(raw_spec: str, profile: str = "default") -> Path | None:
-    """Locate a cached Engine 1 GGUF LoRA adapter (.lora.gguf) for a model."""
-    reg = load_registry()
-    for slug in (model_slug(raw_spec, profile), model_slug(resolve_hf_target(raw_spec), profile)):
-        ent = reg.get(slug, {})
+    """Locate a cached Engine 1 GGUF LoRA adapter (.lora.gguf) for a model or -heretic alias."""
+    from myheritic.heretic_engine import _matching_registry_entries
+
+    for ent in _matching_registry_entries(raw_spec, profile):
         lp = ent.get("lora_gguf_path")
         if lp and Path(lp).exists():
             return Path(lp)
+    for slug in (model_slug(raw_spec, profile), model_slug(resolve_hf_target(raw_spec), profile)):
         cand = LORA_CACHE_DIR / f"{slug}.lora.gguf"
         if cand.exists():
             return cand
@@ -131,12 +132,13 @@ def find_lora_adapter(raw_spec: str, profile: str = "default") -> Path | None:
 
 def find_surgery_variant(raw_spec: str, profile: str = "default") -> Path | None:
     """Locate a cached Engine 4 binary-surgery GGUF variant."""
-    reg = load_registry()
-    for slug in (model_slug(raw_spec, profile), model_slug(resolve_hf_target(raw_spec), profile)):
-        ent = reg.get(slug, {})
+    from myheritic.heretic_engine import _matching_registry_entries
+
+    for ent in _matching_registry_entries(raw_spec, profile):
         sp = ent.get("surgery_gguf_path")
         if sp and Path(sp).exists():
             return Path(sp)
+    for slug in (model_slug(raw_spec, profile), model_slug(resolve_hf_target(raw_spec), profile)):
         cand = ABLATED_CACHE_DIR / f"{slug}-surgery.gguf"
         if cand.exists():
             return cand

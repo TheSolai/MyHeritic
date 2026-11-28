@@ -61,6 +61,33 @@ def test_backends_helpers_and_default_model(tmp_path: Path, monkeypatch) -> None
     assert best is not None and best.id == "ollama://qwen2.5-coder-heretic:latest"
     assert should_route_to_agent("read ~/Desktop/notes.txt") is True
 
+    # Verify -heretic Ollama alias finds base Plan A GGUF, Plan B CVec, and Plan C LoRA via registry
+    import myheritic.convergence as conv
+
+    monkeypatch.setattr(conv, "LORA_CACHE_DIR", tmp_path / "loras")
+    (tmp_path / "ablated").mkdir(parents=True, exist_ok=True)
+    (tmp_path / "cvectors").mkdir(parents=True, exist_ok=True)
+    (tmp_path / "loras").mkdir(parents=True, exist_ok=True)
+    q_gguf = tmp_path / "ablated" / "qwen2.5-coder-7b-default-q8_0.gguf"
+    q_cv = tmp_path / "cvectors" / "qwen2.5-coder-7b-default.cvec.gguf"
+    q_lo = tmp_path / "loras" / "qwen2.5-coder-7b-default.lora.gguf"
+    q_gguf.write_bytes(b"gguf")
+    q_cv.write_bytes(b"cvec")
+    q_lo.write_bytes(b"lora")
+    he.save_registry({
+        "qwen2.5-coder-7b-default": {
+            "hf_repo": "Qwen/Qwen2.5-Coder-7B-Instruct",
+            "profile": "default",
+            "gguf_path": str(q_gguf),
+            "cvec_path": str(q_cv),
+            "lora_gguf_path": str(q_lo),
+            "ollama_name": "qwen2.5-coder-7b-default-heretic",
+        }
+    })
+    assert he.find_patched_variant("ollama://qwen2.5-coder-heretic:latest") == f"gguf://{q_gguf}"
+    assert he.find_control_vector("ollama://qwen2.5-coder-heretic:latest") == q_cv
+    assert conv.find_lora_adapter("ollama://qwen2.5-coder-heretic:latest") == q_lo
+
 
 def test_outcomes_badges_and_cache_cleanup(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setattr(he, "ABLATED_CACHE_DIR", tmp_path / "ablated")

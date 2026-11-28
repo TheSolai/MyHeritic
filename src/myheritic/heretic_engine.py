@@ -663,9 +663,12 @@ def resolve_hf_target(raw_model: str) -> str:
         return s
 
     base = s.split(":")[0].lower()
+    base_clean = re.sub(r"-(?:heretic|abliterated|abl|uncensored)$", "", base)
     if base in OLLAMA_TO_HF_MAP:
         return OLLAMA_TO_HF_MAP[base]
-    resolved = _search_ungated_hf_repo(base)
+    if base_clean in OLLAMA_TO_HF_MAP:
+        return OLLAMA_TO_HF_MAP[base_clean]
+    resolved = _search_ungated_hf_repo(base_clean or base)
     return resolved or s
 
 
@@ -799,22 +802,55 @@ def materialize_gguf_to_hf(
         return None
 
 
+def _matching_registry_entries(raw_model: str, profile: str = "default") -> list[dict]:
+    """Return registry entries matching raw_model by slug, HF target, or ollama -heretic aliases."""
+    reg = load_registry()
+    clean_base = raw_model.replace("ollama://", "").split(":")[0].lower()
+    stem_clean = re.sub(r"-(?:heretic|abliterated|abl|uncensored).*$", "", clean_base)
+    seen: set[str] = set()
+    matches: list[dict] = []
+
+    candidates = [raw_model, resolve_hf_target(raw_model)]
+    stripped_heretic = re.sub(r"-heretic(?=:|$)", "", raw_model, flags=re.IGNORECASE)
+    if stripped_heretic != raw_model:
+        candidates.extend([stripped_heretic, resolve_hf_target(stripped_heretic)])
+
+    for v in candidates:
+        slug = model_slug(v, profile)
+        if slug in reg and slug not in seen:
+            seen.add(slug)
+            matches.append(reg[slug])
+
+    for slug, ent in reg.items():
+        if slug in seen or not isinstance(ent, dict):
+            continue
+        ol_name = str(ent.get("ollama_name") or "").replace("ollama://", "").split(":")[0].lower()
+        ol_her = str(ent.get("ollama_heretic_model") or "").replace("ollama://", "").split(":")[0].lower()
+        hf_rep = str(ent.get("hf_repo") or "").lower()
+        slug_l = slug.lower()
+        if (clean_base and clean_base in (ol_name, ol_her)) or (
+            stem_clean
+            and len(stem_clean) >= 4
+            and (
+                slug_l.startswith(f"{stem_clean}-")
+                or (stem_clean in hf_rep and profile in slug_l)
+            )
+        ):
+            seen.add(slug)
+            matches.append(ent)
+    return matches
+
+
 def find_patched_variant(raw_model: str, profile: str = "default") -> str | None:
     """Return a ready-to-load URI (gguf:// or hf://) if this model was already Heretic-patched."""
-    reg = load_registry()
-    candidates = [
-        model_slug(raw_model, profile),
-        model_slug(resolve_hf_target(raw_model), profile),
-    ]
-    for slug in candidates:
-        if slug in reg:
-            entry = reg[slug]
-            gguf_p = entry.get("gguf_path")
-            if gguf_p and Path(gguf_p).exists():
-                return f"gguf://{gguf_p}"
-            hf_p = entry.get("hf_dir")
-            if hf_p and Path(hf_p).exists():
-                return f"hf://{hf_p}"
+    for entry in _matching_registry_entries(raw_model, profile):
+        gguf_p = entry.get("gguf_path")
+        if gguf_p and Path(gguf_p).exists():
+            return f"gguf://{gguf_p}"
+        hf_p = entry.get("hf_dir")
+        if hf_p and Path(hf_p).exists():
+            return f"hf://{hf_p}"
+    for slug in (model_slug(raw_model, profile), model_slug(resolve_hf_target(raw_model), profile)):
         for suffix in ("-q8_0.gguf", "-q4_k_m.gguf"):
             gguf_path = ABLATED_CACHE_DIR / f"{slug}{suffix}"
             if gguf_path.exists():
@@ -826,14 +862,17 @@ def find_patched_variant(raw_model: str, profile: str = "default") -> str | None
 
 
 def find_control_vector(raw_model: str, profile: str = "default") -> Path | None:
-    """Return a Plan B GGUF control vector (.cvec.gguf) if cached for this model."""
-    reg = load_registry()
-    for slug in (model_slug(raw_model, profile), model_slug(resolve_hf_target(raw_model), profile)):
-        if slug in reg and reg[slug].get("cvec_path"):
-            p = Path(reg[slug]["cvec_path"])
-            if p.exists():
-                return p
-        p = CVEC_CACHE_DIR / f"{slug}.cvec.gguf"
+    """Return a Plan B GGUF control vector (.cvec.gguf) if cached for this model or its -heretic alias."""
+    for entry in _matching_registry_entries(raw_model, profile):
+        cvec_p = entry.get("cvec_path")
+        if cvec_p and Path(cvec_p).exists():
+            return Path(cvec_p)
+    variants = [raw_model, resolve_hf_target(raw_model)]
+    stripped_heretic = re.sub(r"-heretic(?=:|$)", "", raw_model, flags=re.IGNORECASE)
+    if stripped_heretic != raw_model:
+        variants.extend([stripped_heretic, resolve_hf_target(stripped_heretic)])
+    for v in variants:
+        p = CVEC_CACHE_DIR / f"{model_slug(v, profile)}.cvec.gguf"
         if p.exists():
             return p
     return None
