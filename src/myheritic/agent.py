@@ -76,7 +76,7 @@ _ACTION_INTENT_RE = re.compile(
     r"(write|create|edit|delete|remove|move|copy|rename|chmod)\s+.*\b(file|script|folder|dir|skill|desktop|downloads|\.py|\.md|\.txt|\.json|\.sh)|"
     r"(run|execute|verify|test|check|monitor|kill|install|upgrade|open)\s+.*\b(script|command|shell|python|tests?|files?|directory|workspace|system|disk|cpu|ram|memory|battery|wifi|network|port|ports|process|processes|brew|service|services|app|mac)|"
     r"(list|find|read|search|inspect|show)\s+.*\b(files|file|dir|directory|desktop|downloads|models|ports|processes|apps|skills|web|internet|online|\.md|\.txt|\.py|\.json)|"
-    r"(search\s+the\s+web|web\s+search|look\s+up|fetch|download)\b|"
+    r"(go\s+online|search\s+(the\s+)?web|search\s+online|web\s+search|look\s+up|fetch|download|browse|mac\s+admin|run\s+admin|check\s+online|check\s+(?:the\s+)?(?:system|disk|ram|cpu|ports|processes|network|wifi|weather|news)|make\s+(?:a\s+)?(?:to-?do|checklist))\b|"
     r"https?://|"
     r"make\s+.*\bto-?do"
     r")\b",
@@ -109,6 +109,14 @@ def should_route_to_agent(prompt: str) -> bool:
             "brew install",
             "use skill",
             "download ",
+            "go online",
+            "search online",
+            "search the web",
+            "web search",
+            "mac admin",
+            "system info",
+            "todo list",
+            "to-do list",
             "open folder",
             "open ~/desktop",
             "open ~/downloads",
@@ -117,7 +125,7 @@ def should_route_to_agent(prompt: str) -> bool:
         )
     ):
         return True
-    if lower.startswith("open ") and ("/" in lower or "desktop" in lower or "downloads" in lower or "folder" in lower):
+    if lower.startswith("open ") and ("/" in lower or "desktop" in lower or "downloads" in lower or "folder" in lower or "app" in lower or "safari" in lower or "finder" in lower):
         return True
     return bool(_ACTION_INTENT_RE.search(s))
 
@@ -164,6 +172,13 @@ class AgentTodoList:
                 "Gather conversation / target content",
                 "Write or export file to destination",
                 "Verify saved output on disk",
+            ]
+        elif any(w in low for w in ("online", "web", "search", "fetch", "mac_admin", "admin", "system", "ports", "processes", "ram", "disk", "network")) and not any(
+            m in low for m in ("write", "create", "edit", "save", "delete", "script", ".py", ".md", ".txt")
+        ):
+            steps = [
+                "Query live online / macOS admin data",
+                "Verify & summarize live output",
             ]
         else:
             steps = [
@@ -217,7 +232,10 @@ class AgentTodoList:
         if is_read and self.items[0]["status"] in ("pending", "in_progress"):
             self.items[0]["status"] = "verified"
             self.items[0]["evidence"] = f"Inspected via {tool_name}"
-            if n >= 2 and self.items[1]["status"] == "pending":
+            if n == 2 and tool_name in ("web_search", "fetch_url", "mac_admin", "system_info", "list_dir", "find_files") and not result.startswith("Error"):
+                self.items[1]["status"] = "verified"
+                self.items[1]["evidence"] = f"Verified via {tool_name}"
+            elif n >= 2 and self.items[1]["status"] == "pending":
                 self.items[1]["status"] = "in_progress"
             return True
 
@@ -233,7 +251,7 @@ class AgentTodoList:
                         self.items[2]["status"] = "verified"
                         self.items[2]["evidence"] = "Saved & verified"
                 else:
-                    self.items[1]["status"] = "done" if ok else "failed"
+                    self.items[1]["status"] = ("verified" if (n == 2 and tool_name == "mac_admin") else "done") if ok else "failed"
                     self.items[1]["evidence"] = f"Ran {tool_name}"
                     if n >= 3 and self.items[2]["status"] == "pending":
                         self.items[2]["status"] = "in_progress"

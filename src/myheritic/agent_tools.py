@@ -302,6 +302,30 @@ def _tool_web_search(args: dict[str, Any]) -> str:
         pass
     if results:
         return "\n".join(results)
+
+    # DuckDuckGo Lite HTML fallback (more reliable when Bing RSS rate-limits)
+    try:
+        ddg = httpx.get(
+            "https://html.duckduckgo.com/html/",
+            params={"q": query},
+            headers=_HTTP_HEADERS,
+            follow_redirects=True,
+            timeout=15.0,
+        )
+        if ddg.status_code == 200 and ddg.text:
+            links = re.findall(
+                r'<a[^>]+class="result__a"[^>]+href="([^"]+)"[^>]*>(.*?)</a>',
+                ddg.text,
+                flags=re.S | re.I,
+            )
+            for idx, (href, raw_title) in enumerate(links[:max_results], start=1):
+                clean_title = html.unescape(re.sub(r"<[^>]+>", "", raw_title)).strip()
+                results.append(f"{idx}. {clean_title}\n   URL: {href}")
+            if results:
+                return "\n".join(results)
+    except Exception:
+        pass
+
     gh = httpx.get(
         "https://api.github.com/search/repositories",
         params={"q": query, "per_page": min(max_results, 5)},

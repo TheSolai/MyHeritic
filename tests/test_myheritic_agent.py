@@ -243,6 +243,17 @@ async def test_auto_todo_download_system_and_tool_fallback(tmp_path: Path, monke
     assert he.get_model_status_info("ollama://llava:7b")["tool_capable"] == "fail"
     assert he.get_model_status_info("ollama://qwen2.5-coder:7b")["tool_capable"] == "ok"
 
+    # 4. Online, Admin, and To-Do routing & auto-tick completion
+    assert agent_mod.should_route_to_agent("go online and search python 3.13") is True
+    assert agent_mod.should_route_to_agent("check mac admin ports and disk") is True
+    assert agent_mod.should_route_to_agent("make a todo checklist for testing") is True
+
+    online_todo = AgentTodoList()
+    online_todo.auto_plan_for_goal("go online and search python")
+    assert len(online_todo.items) == 2
+    online_todo.auto_advance_for_tool("web_search", "1. Welcome to Python.org", is_read=True)
+    assert all(it["status"] == "verified" for it in online_todo.items)
+
     # 4. Writing new story+save must NEVER overwrite file with an old unrelated last_reply
     from myheritic.agent import _override_refusal_save_fallback
 
