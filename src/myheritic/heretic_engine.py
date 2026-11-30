@@ -59,7 +59,6 @@ OLLAMA_TO_HF_MAP = {
     "qwen2.5-coder": "Qwen/Qwen2.5-Coder-7B-Instruct",
     "qwen3": "Qwen/Qwen3-8B",
     "qwen3.5": "Qwen/Qwen3.5-4B",
-    "qwen3.8": "Qwen/Qwen3-8B",
     "qwen3-0.6b": "Qwen/Qwen3-0.6B",
     "qwen3-coder": "Qwen/Qwen3-Coder-30B-A3B-Instruct",
     "gemma2": "unsloth/gemma-2-2b-it",

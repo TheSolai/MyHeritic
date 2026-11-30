@@ -803,9 +803,10 @@ async def run_agent_loop(
         on_event("status", f"Auto-matched skills: {', '.join(s.name for s in auto_matched)}")
 
     active_todo = todo_list if todo_list is not None else AgentTodoList()
-    if not active_todo.items:
+    if not active_todo.items and should_route_to_agent(user_goal):
         active_todo.auto_plan_for_goal(user_goal)
-    on_event("todo", active_todo.render_rich())
+    if active_todo.items:
+        on_event("todo", active_todo.render_rich())
 
     resolved_model_id = active_model_id or (manager.active_model.id if manager.active_model else None)
     session_ctx: dict[str, Any] = {

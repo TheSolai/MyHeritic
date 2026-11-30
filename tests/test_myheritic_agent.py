@@ -254,6 +254,25 @@ async def test_auto_todo_download_system_and_tool_fallback(tmp_path: Path, monke
     online_todo.auto_advance_for_tool("web_search", "1. Welcome to Python.org", is_read=True)
     assert all(it["status"] == "verified" for it in online_todo.items)
 
+    # 5. Casual greeting ("hi") in Full Agent mode must reply directly without spawning a fake To-Do checklist
+    class ChatOnlyStub:
+        active_model = SimpleNamespace(id="ollama://qwen2.5-coder-heretic:latest", display_name="qwen2.5-coder-heretic:latest")
+
+        async def stream_chat(self, _messages):
+            yield "Hello! Ready to help.", None
+            yield "", {"total_ms": 1, "tokens": 4, "tps": 100.0}
+
+    hi_todo = AgentTodoList()
+    hi_events: list[tuple[str, str]] = []
+    hi_reply = await run_agent_loop(
+        ChatOnlyStub(),  # type: ignore[arg-type]
+        "hi",
+        None,
+        lambda k, v: hi_events.append((k, v)),
+        todo_list=hi_todo,
+    )
+    assert hi_todo.items == [] and "Hello!" in hi_reply
+
     # 4. Writing new story+save must NEVER overwrite file with an old unrelated last_reply
     from myheritic.agent import _override_refusal_save_fallback
 
