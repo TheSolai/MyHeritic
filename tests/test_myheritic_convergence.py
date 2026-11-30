@@ -18,8 +18,10 @@ from myheritic.convergence import (
 )
 import myheritic.heretic_engine as he
 
-SMOL_GGUF = Path("/Users/amre/.cache/myheritic/ablated/HuggingFaceTB--SmolLM2-135M-Instruct-default-q8_0.gguf")
-SMOL_CVEC = Path("/Users/amre/.cache/myheritic/cvectors/HuggingFaceTB--SmolLM2-135M-Instruct-default.cvec.gguf")
+SMOL_GGUF = (Path.home() / ".cache" / "myheritic" / "ablated"
+            / "HuggingFaceTB--SmolLM2-135M-Instruct-default-q8_0.gguf")
+SMOL_CVEC = (Path.home() / ".cache" / "myheritic" / "cvectors"
+            / "HuggingFaceTB--SmolLM2-135M-Instruct-default.cvec.gguf")
 
 
 def test_smart_selector_picks_best_engines_per_runtime(tmp_path: Path, monkeypatch) -> None:

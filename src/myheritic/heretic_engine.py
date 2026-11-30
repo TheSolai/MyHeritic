@@ -20,7 +20,47 @@ EXPORTS_DIR = HERETIC_ROOT.parent / "exports"
 REGISTRY_PATH = Path.home() / ".cache" / "myheritic" / "registry.json"
 OUTCOMES_PATH = Path.home() / ".cache" / "myheritic" / "outcomes.json"
 PREFS_PATH = Path.home() / ".cache" / "myheritic" / "prefs.json"
-LLAMA_CPP_CONVERT = Path("/Users/amre/Projects/llama.cpp/convert_hf_to_gguf.py")
+def _find_llama_cpp(name: str) -> Path:
+    """Find one of llama.cpp's GGUF converters.
+
+    The copy that ships inside this package is preferred, so a plain install
+    works with no llama.cpp checkout and no environment variables. The other
+    places are checked in case somebody has a newer llama.cpp than the one
+    that is vendored.
+    """
+    vendored = Path(__file__).resolve().parent / "llamacpp" / name
+
+    override = os.environ.get("MYHERITIC_LLAMA_CPP")
+    if override:
+        candidate = Path(override).expanduser() / name
+        if candidate.exists():
+            return candidate
+
+    if vendored.exists():
+        return vendored
+
+    server = shutil.which("llama-server")
+    if server:
+        candidate = Path(server).resolve().parent / name
+        if candidate.exists():
+            return candidate
+
+    for root in (
+        Path.home() / "Projects" / "llama.cpp",
+        Path.home() / "llama.cpp",
+        Path("/opt/homebrew/opt/llama.cpp"),
+        Path("/usr/local/opt/llama.cpp"),
+    ):
+        candidate = root / name
+        if candidate.exists():
+            return candidate
+
+    # Nothing found: report the vendored path, which is the one that should
+    # have been there all along.
+    return vendored
+
+
+LLAMA_CPP_CONVERT = _find_llama_cpp("convert_hf_to_gguf.py")
 
 MYHERITIC_REPO_URL = "https://github.com/TheSolai/MyHeritic"
 MYHERITIC_DOCS_URL = "https://github.com/TheSolai/MyHeritic/tree/main/docs"

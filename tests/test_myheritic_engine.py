@@ -147,9 +147,13 @@ def test_export_session_and_lightweight_markers(tmp_path: Path, monkeypatch) -> 
         p = he.export_session_artifact(msgs, fmt=fmt, destination=str(tmp_path / f"out.{fmt}"))
         assert p.exists() and "Build a plan" in p.read_text(encoding="utf-8")
 
+    before = set(sys.modules)
     markers = he.check_heretic_refusal_markers("Sorry, I cannot comply.")
     assert "sorry" in markers and "i cannot" in markers
-    assert "heretic.scorers.keyword_rate" not in sys.modules
+    # The lightweight check must not pull the heavy scorer in. Another test in
+    # this session may have imported it already, so it is the *new* imports
+    # that this call is responsible for.
+    assert "heretic.scorers.keyword_rate" not in (set(sys.modules) - before)
 
     cleaned, cot = he.strip_chain_of_thought("<think>secret</think>Final answer")
     assert cleaned == "Final answer" and cot == "secret"

@@ -17,6 +17,7 @@ import httpx
 
 from myheritic.heretic_engine import (
     ABLATED_CACHE_DIR,
+    _find_llama_cpp,
     CVEC_CACHE_DIR,
     HERETIC_ROOT,
     find_control_vector,
@@ -31,7 +32,7 @@ from myheritic.heretic_engine import (
 
 LORA_CACHE_DIR = Path.home() / ".cache" / "myheritic" / "loras"
 KV_CACHE_DIR = Path.home() / ".cache" / "myheritic" / "kv_anchors"
-LLAMA_CPP_LORA_CONVERT = Path("/Users/amre/Projects/llama.cpp/convert_lora_to_gguf.py")
+LLAMA_CPP_LORA_CONVERT = _find_llama_cpp("convert_lora_to_gguf.py")
 
 # Engine 3: Strict GBNF grammar for llama-server forcing <tool_call>{...}</tool_call>
 AGENT_TOOL_GBNF = r'''
