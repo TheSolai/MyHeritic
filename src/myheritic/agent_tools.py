@@ -175,6 +175,8 @@ def _tool_run_shell(args: dict[str, Any]) -> str:
     timeout = None if raw_timeout in (0, "0", None) else max(1, int(raw_timeout))
     if not cmd:
         return "Error: command is required"
+    if cmd.lower() in {"system_info", "system_info()"}:
+        return _tool_system_info({})
     shell_exe = os.environ.get("SHELL") or "/bin/zsh"
     res = subprocess.run(
         cmd,

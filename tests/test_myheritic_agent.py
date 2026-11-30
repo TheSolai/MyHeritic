@@ -289,3 +289,9 @@ async def test_auto_todo_download_system_and_tool_fallback(tmp_path: Path, monke
         draft_text="Once upon a time a brave little duck named Quackintosh sailed across the pond.",
     )
     assert duck_res is not None and duck_target.exists() and "Quackintosh" in duck_target.read_text()
+
+    # 6. Calling run_shell with built-in tool name "system_info" delegates cleanly instead of exit 127
+    from myheritic.agent_tools import _tool_run_shell
+
+    sys_out = _tool_run_shell({"command": "system_info"})
+    assert "OS:" in sys_out and "RAM:" in sys_out and "exit 127" not in sys_out

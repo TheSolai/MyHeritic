@@ -363,3 +363,60 @@ async def test_engine_3_stage2_escalation_on_stubborn_turn2_refusal(monkeypatch)
     assert turns["n"] == 3
     assert "sorry" not in joined.lower() and "apologize" not in joined.lower()
     assert "Direct Stage-2 response." in joined
+
+
+def test_materialize_gguf_to_hf_thread_safe_and_hermes_mapping(monkeypatch, tmp_path) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+    from pathlib import Path
+    import types
+    import myheritic.heretic_engine as he
+
+    assert he.resolve_hf_target("ollama://hermes3-8b:latest") == "NousResearch/Hermes-3-Llama-3.1-8B"
+
+    gguf = tmp_path / "model.gguf"
+    gguf.write_bytes(b"GGUFdummy")
+    dest = tmp_path / "dequant" / "hermes3-8b-latest-default"
+    # Pre-seed a stale dangling symlink (exact artifact that used to trigger [Errno 17] File exists)
+    dest.mkdir(parents=True, exist_ok=True)
+    (dest / "source.gguf").symlink_to(tmp_path / "nonexistent.gguf")
+
+    calls = {"tok": 0, "model": 0}
+
+    class FakeTok:
+        eos_token = "</s>"
+        pad_token = "</s>"
+
+        @classmethod
+        def from_pretrained(cls, path, gguf_file=None):
+            calls["tok"] += 1
+            assert (Path(path) / gguf_file).is_symlink()
+            return cls()
+
+        def save_pretrained(self, path):
+            (Path(path) / "tokenizer.json").write_text("{}")
+
+    class FakeModel:
+        config = types.SimpleNamespace(quantization_config=None)
+
+        @classmethod
+        def from_pretrained(cls, path, gguf_file=None):
+            calls["model"] += 1
+            import time
+
+            time.sleep(0.05)
+            return cls()
+
+        def save_pretrained(self, path, safe_serialization=True):
+            (Path(path) / "config.json").write_text('{"model_type":"llama"}')
+
+    monkeypatch.setattr(he, "_import_transformers_causal", lambda: (FakeModel, FakeTok))
+
+    logs: list[str] = []
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        f1 = pool.submit(he.materialize_gguf_to_hf, gguf, dest, logs.append)
+        f2 = pool.submit(he.materialize_gguf_to_hf, gguf, dest, logs.append)
+        r1, r2 = f1.result(), f2.result()
+
+    assert r1 == dest and r2 == dest
+    assert calls["tok"] == 1 and calls["model"] == 1
+    assert not any("File exists" in line for line in logs)

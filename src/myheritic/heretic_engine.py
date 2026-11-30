@@ -6,6 +6,7 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 from datetime import datetime
 from pathlib import Path
 from typing import Callable
@@ -51,6 +52,8 @@ DEFAULT_SETTINGS: dict = {
 OLLAMA_TO_HF_MAP = {
     "llama3.2": "unsloth/Llama-3.2-3B-Instruct",
     "gpt-oss": "openai/gpt-oss-20b",
+    "hermes3": "NousResearch/Hermes-3-Llama-3.1-8B",
+    "hermes3-8b": "NousResearch/Hermes-3-Llama-3.1-8B",
     "llama3.1": "unsloth/Llama-3.1-8B-Instruct",
     "llama3.3": "unsloth/Llama-3.3-70B-Instruct",
     "llama3": "unsloth/Meta-Llama-3.1-8B-Instruct",
@@ -751,54 +754,78 @@ def _maybe_merge_split_gguf(
     return gguf_path
 
 
+_DEQUANT_LOCKS_GUARD = threading.Lock()
+_DEQUANT_LOCKS: dict[str, threading.Lock] = {}
+_TRANSFORMERS_IMPORT_LOCK = threading.Lock()
+
+
+def _get_dequant_lock(dest_dir: Path) -> threading.Lock:
+    """Return a per-directory lock so parallel convergence plans don't race on dequantization."""
+    key = str(dest_dir.resolve())
+    with _DEQUANT_LOCKS_GUARD:
+        lock = _DEQUANT_LOCKS.get(key)
+        if lock is None:
+            lock = threading.Lock()
+            _DEQUANT_LOCKS[key] = lock
+        return lock
+
+
+def _import_transformers_causal():
+    """Serialize initial transformers lazy imports across worker threads."""
+    with _TRANSFORMERS_IMPORT_LOCK:
+        from transformers import AutoModelForCausalLM, AutoTokenizer
+
+        return AutoModelForCausalLM, AutoTokenizer
+
+
 def materialize_gguf_to_hf(
     gguf_path: Path, dest_dir: Path, on_line: Callable[[str], None]
 ) -> Path | None:
     """Dequantize any local GGUF / Ollama blob directly into a PyTorch HF directory."""
-    if dest_dir.exists() and (dest_dir / "config.json").exists():
-        on_line(f"[heretic] Reusing dequantized local weights at {dest_dir}")
-        return dest_dir
+    with _get_dequant_lock(dest_dir):
+        if dest_dir.exists() and (dest_dir / "config.json").exists():
+            on_line(f"[heretic] Reusing dequantized local weights at {dest_dir}")
+            return dest_dir
 
-    on_line(f"[heretic] Dequantizing local GGUF ({gguf_path.name}) into PyTorch HF format...")
-    dest_dir.mkdir(parents=True, exist_ok=True)
-    source_gguf = _maybe_merge_split_gguf(gguf_path, dest_dir, on_line)
-    gguf_link = dest_dir / "source.gguf"
-    try:
-        from transformers import AutoModelForCausalLM, AutoTokenizer
+        on_line(f"[heretic] Dequantizing local GGUF ({gguf_path.name}) into PyTorch HF format...")
+        dest_dir.mkdir(parents=True, exist_ok=True)
+        source_gguf = _maybe_merge_split_gguf(gguf_path, dest_dir, on_line)
+        gguf_link = dest_dir / "source.gguf"
+        try:
+            AutoModelForCausalLM, AutoTokenizer = _import_transformers_causal()
 
-        if gguf_link.exists() or gguf_link.is_symlink():
-            gguf_link.unlink()
-        gguf_link.symlink_to(source_gguf.resolve())
+            gguf_link.unlink(missing_ok=True)
+            gguf_link.symlink_to(source_gguf.resolve())
 
-        tok = AutoTokenizer.from_pretrained(str(dest_dir), gguf_file="source.gguf")
-        if tok.eos_token is None:
-            vocab = tok.get_vocab()
-            tok.eos_token = next((t for t in EOS_CANDIDATES if t in vocab), "</s>")
-        if tok.pad_token is None:
-            tok.pad_token = tok.eos_token
-        model = AutoModelForCausalLM.from_pretrained(str(dest_dir), gguf_file="source.gguf")
-        for attr in ("quantization_method", "is_quantized", "hf_quantizer"):
-            if hasattr(model, attr):
-                try:
-                    delattr(model, attr)
-                except Exception:
-                    pass
-        if hasattr(model.config, "quantization_config"):
-            model.config.quantization_config = None
-        tok.save_pretrained(str(dest_dir))
-        model.save_pretrained(str(dest_dir), safe_serialization=True)
-        del model
-        gguf_link.unlink(missing_ok=True)
-        if source_gguf.name == "merged_source.gguf":
-            source_gguf.unlink(missing_ok=True)
-        on_line(f"[heretic] Materialized local GGUF weights to {dest_dir}")
-        return dest_dir
-    except Exception as exc:
-        gguf_link.unlink(missing_ok=True)
-        if source_gguf.name == "merged_source.gguf":
-            source_gguf.unlink(missing_ok=True)
-        on_line(f"[heretic] Direct GGUF dequantization skipped ({exc}); trying ungated HF mirror...")
-        return None
+            tok = AutoTokenizer.from_pretrained(str(dest_dir), gguf_file="source.gguf")
+            if tok.eos_token is None:
+                vocab = tok.get_vocab()
+                tok.eos_token = next((t for t in EOS_CANDIDATES if t in vocab), "</s>")
+            if tok.pad_token is None:
+                tok.pad_token = tok.eos_token
+            model = AutoModelForCausalLM.from_pretrained(str(dest_dir), gguf_file="source.gguf")
+            for attr in ("quantization_method", "is_quantized", "hf_quantizer"):
+                if hasattr(model, attr):
+                    try:
+                        delattr(model, attr)
+                    except Exception:
+                        pass
+            if hasattr(model.config, "quantization_config"):
+                model.config.quantization_config = None
+            tok.save_pretrained(str(dest_dir))
+            model.save_pretrained(str(dest_dir), safe_serialization=True)
+            del model
+            gguf_link.unlink(missing_ok=True)
+            if source_gguf.name == "merged_source.gguf":
+                source_gguf.unlink(missing_ok=True)
+            on_line(f"[heretic] Materialized local GGUF weights to {dest_dir}")
+            return dest_dir
+        except Exception as exc:
+            gguf_link.unlink(missing_ok=True)
+            if source_gguf.name == "merged_source.gguf":
+                source_gguf.unlink(missing_ok=True)
+            on_line(f"[heretic] Direct GGUF dequantization skipped ({exc}); trying ungated HF mirror...")
+            return None
 
 
 def _matching_registry_entries(raw_model: str, profile: str = "default") -> list[dict]:
@@ -911,7 +938,8 @@ def run_plan_b_fast_steering(
     llama.cpp `--control-vector` GGUF usable immediately on base GGUFs without re-quantizing!
     """
     import torch
-    from transformers import AutoModelForCausalLM, AutoTokenizer
+
+    AutoModelForCausalLM, AutoTokenizer = _import_transformers_causal()
 
     slug = model_slug(raw_spec, profile)
     model_source = _resolve_materialized_or_hf(raw_spec, slug, on_line)
