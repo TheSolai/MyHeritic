@@ -1,1 +1,38 @@
-* text eol=lf
+# Normalise text files to LF in the repository and in the working tree.
+* text=auto eol=lf
+
+# Binary assets must never be line-ending normalised. A blanket "* text"
+# rule rewrites the bytes of every PNG, GIF and MP4 in this repository and
+# destroys them: PNG's signature contains CR LF, and git's normalisation
+# turns it into LF, which makes the file undecodable.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.mp4 binary
+*.mov binary
+*.mp3 binary
+*.wav binary
+*.pdf binary
+*.zip binary
+*.gz binary
+*.tgz binary
+*.whl binary
+*.safetensors binary
+*.gguf binary
+*.onnx binary
+*.pt binary
+*.pth binary
+*.npy binary
+*.npz binary
+*.ttf binary
+*.otf binary
+*.woff binary
+*.woff2 binary
+*.so binary
+*.dylib binary
+*.dll binary
+*.exe binary
+*.pyc binary
