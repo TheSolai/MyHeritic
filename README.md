@@ -14,7 +14,7 @@
 [![Tests](https://img.shields.io/badge/Tests-20%20Passing-22c55e?style=for-the-badge)](#running-tests)&nbsp;
 [![License](https://img.shields.io/badge/License-AGPL%203.0-f59e0b?style=for-the-badge)](LICENSE)
 
-[**🎬 Watch 1080p Showcase Video**](docs/showcase/myheritic-showcase.mp4) · [**🤖 Agentic AI & 26 Tools**](#-autonomous-agentic-ai--26-built-in-tools) · [**🔓 6-Mode Parallel Unlocker**](#6-mode-parallel-convergence-architecture) · [**📸 Screenshots**](#showcase--screenshots) · [**📚 Layman Docs (`F1`)**](docs/README.md)
+[**🎬 Watch 1080p Showcase Video**](https://github.com/TheSolai/MyHeritic/raw/main/docs/showcase/myheritic-showcase.mp4) · [**🤖 Agentic AI & 26 Tools**](#-autonomous-agentic-ai--26-built-in-tools) · [**🔓 6-Mode Parallel Unlocker**](#6-mode-parallel-convergence-architecture) · [**📸 Screenshots**](#showcase--screenshots) · [**📚 Layman Docs (`F1`)**](docs/README.md)
 
 </div>
 
@@ -72,10 +72,10 @@ flowchart TB
 
 ## Showcase & Screenshots
 
-### Animated Walkthrough (`1080p MP4` also in [`docs/showcase/myheritic-showcase.mp4`](docs/showcase/myheritic-showcase.mp4))
+### Animated Walkthrough ([**▶ Direct 1080p MP4**](https://github.com/TheSolai/MyHeritic/raw/main/docs/showcase/myheritic-showcase.mp4) · [`docs/showcase/myheritic-showcase.mp4`](docs/showcase/myheritic-showcase.mp4))
 
 <div align="center">
-  <a href="docs/showcase/myheritic-showcase.mp4">
+  <a href="https://github.com/TheSolai/MyHeritic/raw/main/docs/showcase/myheritic-showcase.mp4">
     <img width="92%" alt="MyHeritic Interactive Walkthrough" src="docs/showcase/myheritic-showcase.gif" />
   </a>
 </div>
@@ -173,7 +173,7 @@ flowchart LR
 | `/skills` · `/skill <name>` | List or activate an OpenClaw skill |
 | `/crack [model]` · `/ablate` · `/patch` | Run 6-Mode Parallel Convergence (`Plans A–G`) & probe verification |
 | `/plan-b` · `/plan-d` · `/plan-e` · `/plan-g` · `/engines` | Run or inspect individual engines & SmartSelector state |
-| `/profile <name>` · `/profiles` · `/set <k> <v>` · `/params` | Switch behavior profiles (`default`, `coding`, `creative`, `uncensored`, `research`) & tune sampling (`temp`, `top_p`, `ctx`, `lora_scale`) |
+| `/profile <name>` · `/profiles` · `/set <k> <v>` · `/params` | Switch behavior profiles (`default`, `noslop`, `nohumor`, `nosyco`, `emotions`, `terse`, `classifier`, `piqa`) & tune sampling (`temp`, `top_p`, `ctx`, `lora_scale`) |
 | `/export <ollama\|gguf\|hf\|cvec>` · `/export-ollama <src> <name>` | Export ablated models/vectors locally or register into Ollama |
 | `/save <file>` · `/load <file>` · `/sessions` · `/clear` | Persist or restore multi-turn chat sessions (`~/.cache/myheritic/sessions/`) |
 | `/copy` · `/copy-all` | Copy last response or full conversation transcript to macOS clipboard |
