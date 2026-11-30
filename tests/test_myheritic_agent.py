@@ -292,6 +292,42 @@ async def test_auto_todo_download_system_and_tool_fallback(tmp_path: Path, monke
 
     # 6. Calling run_shell with built-in tool name "system_info" delegates cleanly instead of exit 127
     from myheritic.agent_tools import _tool_run_shell
+    from myheritic.backends import BackendManager
 
     sys_out = _tool_run_shell({"command": "system_info"})
     assert "OS:" in sys_out and "RAM:" in sys_out and "exit 127" not in sys_out
+
+    # 7. Duplicate-tool loop breaker & streaming token-loop detector prevent runaway loops
+    class DupLoopStub:
+        active_model = SimpleNamespace(id="ollama://test", display_name="test")
+
+        def __init__(self) -> None:
+            self.turns = 0
+
+        async def stream_chat(self, _messages):
+            self.turns += 1
+            yield '<tool_call>{"name": "system_info", "arguments": {}}</tool_call>', None
+            yield "", {"total_ms": 1, "tokens": 5, "tps": 100.0}
+
+    dup_stub = DupLoopStub()
+    dup_events: list[tuple[str, str]] = []
+    dup_out = await run_agent_loop(
+        dup_stub,  # type: ignore[arg-type]
+        "check system info",
+        None,
+        lambda k, v: dup_events.append((k, v)),
+        max_steps=12,
+    )
+    assert dup_stub.turns <= 3
+    assert "OS:" in dup_out
+    assert any("duplicate tool-call loop" in v.lower() for k, v in dup_events if k == "check_balance")
+
+    # todo_plan auto-advances when model hasn't called todo_update manually
+    todo_auto = AgentTodoList()
+    todo_auto.plan(["Inspect system", "Finish"])
+    assert todo_auto.auto_advance_for_tool("system_info", "OS: Darwin", is_read=True)
+    assert not todo_auto.unfinished()
+
+    # Streaming token-loop detector catches word-salad cycles without false positives on normal prose
+    assert BackendManager._detect_token_loop(" зло опаcð evils " * 7) is True
+    assert BackendManager._detect_token_loop("def hello():\n    return 'world'\n") is False

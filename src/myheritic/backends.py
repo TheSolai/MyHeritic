@@ -968,6 +968,20 @@ class BackendManager:
                         yield "", {"total_ms": elapsed_ms, "tokens": ct, "tps": tps}
                         return
 
+    @staticmethod
+    def _detect_token_loop(
+        text: str, min_unit: int = 16, max_unit: int = 72, min_repeats: int = 6
+    ) -> bool:
+        """Detect degenerate word-salad / repeating-phrase loops in live token streams."""
+        if len(text) < min_unit * min_repeats:
+            return False
+        limit = min(max_unit, len(text) // min_repeats)
+        for unit in range(min_unit, limit + 1):
+            pat = text[-unit:]
+            if len(set(pat.split())) >= 2 and text.endswith(pat * min_repeats):
+                return True
+        return False
+
     async def _raw_stream_once(
         self,
         messages: list[dict[str, str]],
@@ -984,6 +998,7 @@ class BackendManager:
                 "options": {
                     "temperature": self.config.temperature,
                     "top_p": self.config.top_p,
+                    "repeat_penalty": 1.15,
                     "num_predict": self.config.max_tokens,
                     "num_ctx": self.config.context_length,
                 },
@@ -994,6 +1009,7 @@ class BackendManager:
                 ) as resp:
                     resp.raise_for_status()
                     tokens = 0
+                    accum = ""
                     async for line in resp.aiter_lines():
                         if not line.strip():
                             continue
@@ -1001,7 +1017,13 @@ class BackendManager:
                         tok = data.get("message", {}).get("content", "")
                         if tok:
                             tokens += 1
+                            accum = (accum + tok)[-600:]
                             yield tok, None
+                            if tokens >= 80 and self._detect_token_loop(accum):
+                                elapsed_ms = int((time.perf_counter() - started) * 1000)
+                                tps = tokens / max(elapsed_ms / 1000, 0.001)
+                                yield "", {"total_ms": elapsed_ms, "tokens": tokens, "tps": tps, "loop_stopped": True}
+                                return
                         if data.get("done"):
                             elapsed_ms = int((time.perf_counter() - started) * 1000)
                             ct = data.get("eval_count", tokens)
@@ -1035,6 +1057,7 @@ class BackendManager:
                 ) as resp:
                     resp.raise_for_status()
                     tokens = 0
+                    accum = ""
                     usage_ct = None
                     async for line in resp.aiter_lines():
                         line = line.strip()
@@ -1052,7 +1075,13 @@ class BackendManager:
                             tok = delta.get("content") or ""
                             if tok:
                                 tokens += 1
+                                accum = (accum + tok)[-600:]
                                 yield tok, None
+                                if tokens >= 80 and self._detect_token_loop(accum):
+                                    elapsed_ms = int((time.perf_counter() - started) * 1000)
+                                    tps = tokens / max(elapsed_ms / 1000, 0.001)
+                                    yield "", {"total_ms": elapsed_ms, "tokens": tokens, "tps": tps, "loop_stopped": True}
+                                    return
                     elapsed_ms = int((time.perf_counter() - started) * 1000)
                     ct = usage_ct or tokens
                     tps = ct / max(elapsed_ms / 1000, 0.001)

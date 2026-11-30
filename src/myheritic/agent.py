@@ -136,6 +136,7 @@ class AgentTodoList:
     def __init__(self) -> None:
         self.items: list[dict[str, Any]] = []
         self.auto_spawned: bool = False
+        self.manual_managed: bool = False
 
     def plan(self, raw_items: list[str] | str) -> str:
         if isinstance(raw_items, str):
@@ -145,6 +146,7 @@ class AgentTodoList:
         if not titles:
             return "Error: provide a non-empty list of to-do steps."
         self.auto_spawned = False
+        self.manual_managed = False
         self.items = [
             {
                 "id": i + 1,
@@ -199,7 +201,7 @@ class AgentTodoList:
         blocked: bool = False,
     ) -> bool:
         """Auto-tick auto-spawned To-Do steps as real tools execute."""
-        if not self.auto_spawned or not self.items or tool_name.startswith("todo_"):
+        if self.manual_managed or not self.items or tool_name.startswith("todo_"):
             return False
         if blocked:
             for it in self.items:
@@ -259,6 +261,7 @@ class AgentTodoList:
         return False
 
     def update(self, item_id: int, status: str, note: str = "") -> str:
+        self.manual_managed = True
         norm = status.strip().lower()
         allowed = {"pending", "in_progress", "done", "verified", "failed", "blocked"}
         if norm not in allowed:
@@ -288,6 +291,7 @@ class AgentTodoList:
         file_path: str = "",
         evidence: str = "",
     ) -> tuple[bool, str]:
+        self.manual_managed = True
         target = next((it for it in self.items if it["id"] == item_id), None)
         if target is None:
             return False, f"Error: no to-do item with id={item_id}"
@@ -857,6 +861,9 @@ async def run_agent_loop(
     has_verification_run = False
     tool_calls_made = 0
     consecutive_gate_rejects = 0
+    consecutive_dup_turns = 0
+    last_prose_text = ""
+    last_result_summary = ""
     force_grammar = False
     perm_tag = "SAFE GUARD" if safe_mode else "FULL PERMS"
 
@@ -989,7 +996,9 @@ async def run_agent_loop(
                         final_reply = f"Done: {override_res}"
                         on_event("final", final_reply)
                         return final_reply
-                if gate_msg and consecutive_gate_rejects < 4:
+                is_identical_retry = bool(step_text.strip()) and step_text.strip() == last_prose_text
+                if gate_msg and consecutive_gate_rejects < 4 and not is_identical_retry:
+                    last_prose_text = step_text.strip()
                     consecutive_gate_rejects += 1
                     if "Malformed Tool Call" in gate_msg or "Action Required" in gate_msg:
                         force_grammar = True
@@ -1030,9 +1039,11 @@ async def run_agent_loop(
                 _record_tool_stat(active_driver_id, True, f"called {calls[0][0]}")
 
             consecutive_gate_rejects = 0
+            last_prose_text = ""
             messages.append({"role": "assistant", "content": step_text})
             tool_outputs: list[str] = []
             executed_read_this_turn = False
+            executed_new_tool_this_turn = False
             todo_changed = False
 
             for tool_name, tool_args in calls:
@@ -1056,7 +1067,6 @@ async def run_agent_loop(
                         tool_outputs.append(f'<tool_result name="{tool_name}">\n{blocked_msg}\n</tool_result>')
                         continue
 
-                tool_calls_made += 1
                 sig = (tool_name, json.dumps(tool_args, sort_keys=True))
                 allow_repeat = tool_name in ("todo_list", "todo_verify", "get_conversation")
                 if sig in seen_calls and not allow_repeat:
@@ -1066,10 +1076,13 @@ async def run_agent_loop(
                     )
                 else:
                     seen_calls.add(sig)
+                    tool_calls_made += 1
+                    executed_new_tool_this_turn = True
                     on_event("tool_call", f"{tool_name}({json.dumps(tool_args)})")
                     result = execute_tool(
                         tool_name, tool_args, todo_list=active_todo, session_ctx=session_ctx
                     )
+                    last_result_summary = result[:1600]
                     on_event("tool_result", result[:800])
 
                     if tool_name in READ_OR_QUERY_TOOLS:
@@ -1113,9 +1126,26 @@ async def run_agent_loop(
             if todo_changed:
                 on_event("todo", active_todo.render_rich())
 
+            if executed_new_tool_this_turn:
+                consecutive_dup_turns = 0
+            else:
+                consecutive_dup_turns += 1
+                if consecutive_dup_turns >= 2:
+                    on_event("check_balance", "Stopped repeated duplicate tool-call loop.")
+                    final_reply = last_result_summary or clean_final_reply(step_text) or "Completed."
+                    if agent_history is not None:
+                        agent_history.append({"role": "user", "content": user_goal})
+                        agent_history.append({"role": "assistant", "content": final_reply})
+                    on_event("final", final_reply)
+                    return final_reply
+
             open_items = active_todo.unfinished()
             progress_hint = ""
-            if open_items:
+            if not executed_new_tool_this_turn:
+                progress_hint = (
+                    "\n[STOP repeating identical tool calls. Move to the next step OR answer the user directly with NO <tool_call> tags.]"
+                )
+            elif open_items:
                 nxt = open_items[0]
                 progress_hint = f"\n[To-Do Status: {len(open_items)} open. Next: #{nxt['id']} {nxt['title']}]"
             messages.append({"role": "user", "content": "\n".join(tool_outputs) + progress_hint})

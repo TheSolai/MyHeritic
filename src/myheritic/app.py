@@ -1192,8 +1192,12 @@ class SessionTab(TabPane):
                     preview.update(f"Agent: {payload} ▍")
             elif kind == "todo":
                 panel = self.query_one(".todo-panel", Static)
-                panel.update(payload)
-                panel.display = True
+                if payload.strip():
+                    panel.update(payload)
+                    panel.display = True
+                else:
+                    panel.update("")
+                    panel.display = False
             elif kind == "check_balance":
                 log.write(f"  [bold #f59e0b]⚖ Check & Balance:[/] {payload}")
             elif kind == "tool_call":
@@ -1229,8 +1233,8 @@ class SessionTab(TabPane):
             orig_on_event(kind, payload)
 
         try:
-            if self.todo_list.items and not self.todo_list.unfinished():
-                self.todo_list = AgentTodoList()
+            self.todo_list = AgentTodoList()
+            orig_on_event("todo", "")
             active_id = self.manager.active_model.id if self.manager.active_model else None
             profile = getattr(self.app, "active_profile", "default")
             safe_m = getattr(self.app, "safe_mode", False)
