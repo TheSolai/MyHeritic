@@ -1,11 +1,16 @@
 [project]
 name = "heretic-llm"
-version = "2.2.0.dev0"
+version = "1.0.0"
 description = "Training-free language model modification"
 readme = "README.md"
 license = "AGPL-3.0-or-later"
 authors = [
     { name = "Philipp Emanuel Weidmann", email = "pew@worldwidemann.com" }
+]
+# MyHeritic is a fork of Philipp's heretic-llm package with the
+# MyHeritic workbench added on top.
+maintainers = [
+    { name = "Annemarie Lee" }
 ]
 requires-python = ">=3.10"
 keywords = ["llm", "transformer", "abliteration"]
