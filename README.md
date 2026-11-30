@@ -92,6 +92,28 @@ flowchart TB
 
 ---
 
+## Get it
+
+**£5** — the source, a one-command installer and the guide, in one archive:
+
+**[amrree.gumroad.com/l/myheritic](https://amrree.gumroad.com/l/myheritic)**
+
+```bash
+tar xzf MyHeritic-1.0.0-macos-arm64.tar.gz
+cd MyHeritic-1.0.0-macos-arm64
+./install.sh
+```
+
+The archive is the source plus the installer. The environment is **not** in it — that is 1.6 GB of
+PyTorch — so `install.sh` builds it, and that is the one part of the install that takes a while.
+
+**The source is public either way.** It is AGPL-3.0 on GitHub and it stays there. Paying buys the
+archive, the install, and an email address when it breaks — not access to the code.
+
+If you would rather not build it, clone it and read on. The rest of this README is the manual.
+
+---
+
 ## 60-Second Quickstart
 
 ### Prerequisites

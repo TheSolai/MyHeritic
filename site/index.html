@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MyHeritic — a 26-tool autonomous agent for your local models</title>
+<meta name="description" content="MyHeritic pairs a 6-mode parallel ablation engine with a full-permission, self-checking autonomous AI operator. Runs entirely on your own Apple Silicon machine.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="MyHeritic — a 26-tool autonomous agent for your local models">
+<meta property="og:description" content="A 6-mode parallel model unlocker and a 26-tool autonomous operator, in one terminal. Entirely local.">
+<meta property="og:image" content="og-card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="bar">
+  <div class="wrap bar-in">
+    <span class="mark">MYHERITIC</span>
+    <nav>
+      <a href="#agent">the agent</a>
+      <a href="#modes">six modes</a>
+      <a href="#screens">screens</a>
+      <a href="#install">install</a>
+      <a class="btn" href="https://github.com/TheSolAI/MyHeritic">GitHub</a>
+      <a class="btn" href="https://amrree.gumroad.com/l/myheritic">Get it — £5</a>
+    </nav>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="wrap">
+    <p class="kicker">built on p-e-w/heretic · apple silicon · runs on your machine</p>
+    <h1>A 26-tool autonomous agent<br>for your local models.</h1>
+    <p class="lede">
+      <a href="https://github.com/p-e-w/heretic">Heretic</a> removes a model's refusal behaviour by
+      modifying its <strong>weights</strong>. MyHeritic pairs that with a full-permission,
+      self-checking <strong>autonomous operator</strong> — it reads and edits your workspace, runs
+      your commands, searches the web, and verifies what it did before it says it did it.
+    </p>
+    <p class="lede">
+      All of it local. Your models never leave the machine, and neither does your code.
+    </p>
+    <div class="cta">
+      <a class="btn big" href="https://amrree.gumroad.com/l/myheritic">Get it — £5</a>
+      <a class="btn ghost big" href="#install">Install in one command</a>
+    </div>
+    <pre class="cmd"><span class="p">$</span> git clone https://github.com/TheSolAI/MyHeritic
+<span class="p">$</span> cd MyHeritic
+<span class="p">$</span> uv sync
+<span class="p">$</span> uv run myheritic
+
+  MYHERITIC · Parallel 6-Mode Convergence Ready (M4 Max 16c / 128GB RAM)
+  [HERETIC / ABLATED] · ✓ TOOL-READY  Loaded ollama://qwen2.5-coder-heretic:latest</pre>
+  </div>
+</section>
+
+<section class="band alt" id="agent">
+  <div class="wrap">
+    <h2>The agent has 26 tools, and it checks its own work.</h2>
+    <p class="sub">
+      Press <code>Cmd/Ctrl+Enter</code> or type <code>/agent &lt;goal&gt;</code> and it works the
+      goal on its own: reading before it writes, verifying what it wrote, and keeping a live
+      to-do list you can watch.
+    </p>
+    <div class="cols">
+      <div class="card">
+        <h3>Workspace &amp; execution</h3>
+        <ul>
+          <li><code>list_dir</code>, <code>find_files</code>, <code>search_files</code>, <code>read_file</code></li>
+          <li><code>write_file</code>, <code>edit_file</code>, <code>move_copy</code>, <code>delete_path</code></li>
+          <li><code>run_shell</code>, <code>run_python</code> — with timeout and working directory</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Web, macOS &amp; verification</h3>
+        <ul>
+          <li><code>web_search</code>, <code>fetch_url</code>, <code>download_file</code> with SHA-256</li>
+          <li><code>mac_admin</code> — 15 native operations: processes, ports, services, clipboard, notifications</li>
+          <li><code>todo_plan</code>, <code>todo_update</code>, <code>todo_verify</code> — the checklist, and the proof</li>
+        </ul>
+      </div>
+    </div>
+    <p class="note">
+      <strong>Read-before-mutate</strong> is enforced, not suggested. A lazy prose-only refusal is
+      blocked, the result is verified on disk and by exit code, and a failing model is hot-swapped
+      for the best tool-capable one you have. Anti-loop circuit breakers trip on their own.
+    </p>
+  </div>
+</section>
+
+<section class="band" id="modes">
+  <div class="wrap">
+    <h2>Six modes, run in parallel.</h2>
+    <p class="sub">
+      The unlocker is not one ablation. Six strategies run concurrently across your cores and
+      unified memory, and the results are synthesised into one adapter.
+    </p>
+    <div class="modes">
+      <div class="mode"><span class="k">A</span><span class="n">p-e-w/heretic</span><span class="d">ARA + Optuna, the upstream search</span></div>
+      <div class="mode"><span class="k">B</span><span class="n">Contrastive vector</span><span class="d">1-pass control vectors, HF residual or GGUF-native</span></div>
+      <div class="mode"><span class="k">C</span><span class="n">Rank-1 LoRA</span><span class="d">synthesised from the winning trials</span></div>
+      <div class="mode"><span class="k">D</span><span class="n">KV-anchor priming</span><span class="d">anchors the refusal behaviour before it is removed</span></div>
+      <div class="mode"><span class="k">E</span><span class="n">Trapdoor + Stage-2</span><span class="d">the escalation path when a refusal survives</span></div>
+      <div class="mode"><span class="k">F</span><span class="n">Binary GGUF surgery</span><span class="d">2D and 3D MoE, and Ollama registration</span></div>
+    </div>
+    <p class="note">
+      Every run is verified with Heretic's own probe. If a refusal is still detected, it escalates
+      to a wider surgery and Stage-2 rather than reporting success.
+    </p>
+  </div>
+</section>
+
+<section class="shots" id="screens">
+  <div class="wrap">
+    <h2>It is a real terminal, on a real machine.</h2>
+    <p class="sub">
+      Every model you own is listed with its state, its plans and the last thing it did. Click one
+      and it opens in a tab.
+    </p>
+    <img src="img/ss-01-workspace.png" alt="The MyHeritic workspace — the model list on the left, the session on the right">
+    <img src="img/ss-02-agent-todo.png" alt="The agent's live to-do checklist, with verified items">
+    <img src="img/ss-03-interactive-docs.png" alt="The built-in searchable user manual">
+    <img src="img/ss-04-settings-plans.png" alt="Settings and the plan configuration">
+  </div>
+</section>
+
+<section class="band alt" id="install">
+  <div class="wrap narrow">
+    <h2>Install</h2>
+    <pre class="cmd"><span class="p">$</span> git clone https://github.com/TheSolAI/MyHeritic
+<span class="p">$</span> cd MyHeritic
+<span class="p">$</span> uv sync
+<span class="p">$</span> uv run myheritic</pre>
+    <p class="sub">
+      That is the whole thing. <code>uv sync</code> builds the environment; <code>uv run
+      myheritic</code> launches the terminal. Press <code>F1</code> inside it for the built-in
+      nine-chapter guide.
+    </p>
+    <p class="note">
+      macOS on Apple Silicon (M1–M4 Max) or Linux/WSL, Python 3.10+, and
+      <a href="https://docs.astral.sh/uv/">uv</a>. <code>ollama</code>, <code>llama.cpp</code> and
+      <code>vllm-mlx</code> are auto-detected — <code>ollama</code> is where most models live.
+      llama.cpp's GGUF converters ship with the package, so no llama.cpp checkout is needed.
+    </p>
+    <div class="cta">
+      <a class="btn big" href="https://amrree.gumroad.com/l/myheritic">Get it — £5</a>
+      <a class="btn ghost big" href="https://github.com/TheSolAI/MyHeritic">github.com/TheSolAI/MyHeritic</a>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap narrow">
+    <h2>Get it — £5</h2>
+    <p class="sub">
+      The source, a one-command installer and the guide, in one archive. The environment is not in
+      it — that is 1.6 GB of PyTorch — so the installer builds it.
+    </p>
+    <p class="note">
+      <strong>The source is public either way.</strong> It is AGPL-3.0 on
+      <a href="https://github.com/TheSolAI/MyHeritic">GitHub</a> and it stays there. Paying buys
+      the archive, the install, and an email address when it breaks — not access to the code.
+    </p>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <p>
+      MyHeritic is a fork of <a href="https://github.com/p-e-w/heretic">p-e-w/heretic</a> by
+      Philipp Emanuel Weidmann, used under AGPL-3.0-or-later. The upstream engine is vendored and
+      run <strong>unmodified</strong> — MyHeritic adds the agent, the convergence pipeline and the
+      interface around it.
+    </p>
+    <p class="small">
+      llama.cpp for the GGUF converters · Ollama, MLX and Hugging Face for the weights ·
+      <span class="mark">MYHERITIC</span> for the workbench.
+    </p>
+  </div>
+</footer>
+
+</body>
+</html>
