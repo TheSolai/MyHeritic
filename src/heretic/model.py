@@ -170,9 +170,16 @@ class Model:
                 **self.revision_kwargs,
             )
 
-        # Fallback for tokenizers that don't declare a special pad token.
+        # Fallback for tokenizers that don't declare a special pad token or Jinja chat_template.
         if self.tokenizer.pad_token is None:
             self.tokenizer.pad_token = self.tokenizer.eos_token
+        if not getattr(self.tokenizer, "chat_template", None):
+            self.tokenizer.chat_template = (
+                "{% for message in messages %}"
+                "{{ message['role'] | capitalize }}: {{ message['content'] }}\n"
+                "{% endfor %}"
+                "{% if add_generation_prompt %}Assistant: {% endif %}"
+            )
 
         # CRITICAL: Always use left-padding for decoder-only models during generation.
         #           Right-padding causes empty outputs because the model sees PAD tokens

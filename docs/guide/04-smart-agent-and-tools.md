@@ -31,10 +31,15 @@ MyHeritic also includes **Check & Balance Verification Gates**: if a model tries
 
 ---
 
-## 3. Tooling & Automatic Best-Tool Fallback
+## 3. All 26 Built-In Tools & Automatic Best-Tool Fallback
 
-- Every active model gets a chance to run the 26+ built-in tools (`read_file`, `write_file`, `edit_file`, `download_url`, `fetch_url`, `run_shell`, `list_dir`, `find_files`, `search_text`, `todo_plan`, `todo_verify`, and more).
+- **Files & Workspace (`8 tools`):** `list_dir`, `find_files`, `search_files`, `read_file`, `write_file` (with append & executable support), `edit_file`, `move_copy`, `delete_path`.
+- **Shell & Python Execution (`2 tools`):** `run_shell` (including `system_info` delegation) and `run_python`.
+- **Web & Downloads (`3 tools`):** `web_search` (live DuckDuckGo search), `fetch_url` (HTML-to-text reader), `download_file` (atomic `.part` download, GitHub `blob`→`raw` rewrite, SHA-256 verification, macOS `curl -fsSL` fallback).
+- **Native macOS Admin (`2 tools`):** `mac_admin` (`overview`, `processes`, `kill_process`, `ports`, `services`, `brew`, `apps`, `network`, `disk`, `open`, `clipboard_read`, `clipboard_write`, `notify`, `defaults_read`, `defaults_write`) + `system_info`.
+- **Checklist, Sessions & Models (`11 tools`):** `todo_plan`, `todo_update`, `todo_verify`, `todo_list`, `save_conversation`, `save_last_reply`, `get_conversation`, `heretic_status`, `heretic_patch`, `export_model`, `load_skill`.
 - If a creative/chat model fails to emit valid `<tool_call>` syntax (even after **Engine 5 CoPilot** repair), MyHeritic automatically records `[TL ✗]` on that model and hands the step seamlessly to your **best tool-capable Heretic backup model** (`pick_best_tool_fallback_model`)!
+- Built-in **anti-loop guards** stop consecutive duplicate tool calls, identical retry loops, and runaway word-salad repetition automatically.
 
 ---
 
