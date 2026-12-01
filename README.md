@@ -94,7 +94,7 @@ flowchart TB
 
 ## Get it
 
-**£9** — the source, a one-command installer and the guide, in one archive:
+**£5** — the source, a one-command installer and the guide, in one archive:
 
 **[amrree.gumroad.com/l/myheritic](https://amrree.gumroad.com/l/myheritic)**
 
@@ -110,7 +110,7 @@ The archive is the source plus the installer. The environment is **not** in it �
 PyTorch — so `install.sh` builds it, and that is the one part of the install that takes a while.
 
 **The source is public either way.** It is AGPL-3.0 on GitHub and it stays there. Paying buys the
-archive, the install, and an email address when it breaks — not access to the code.
+archive, the install, and every future update — not access to the code.
 
 If you would rather not build it, clone it and read on. The rest of this README is the manual.
 
