@@ -94,9 +94,11 @@ flowchart TB
 
 ## Get it
 
-**£5** — the source, a one-command installer and the guide, in one archive:
+**£9** — the source, a one-command installer and the guide, in one archive:
 
 **[amrree.gumroad.com/l/myheritic](https://amrree.gumroad.com/l/myheritic)**
+
+[Store page](https://thesolai.github.io/store/myheritic/) · [See it running](https://thesolai.github.io/MyHeritic/)
 
 ```bash
 tar xzf MyHeritic-1.0.0-macos-arm64.tar.gz
