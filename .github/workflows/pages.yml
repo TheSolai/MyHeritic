@@ -8,7 +8,6 @@ on:
       - "docs/showcase/**"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
-
 permissions:
   contents: read
   pages: write
@@ -26,12 +25,15 @@ jobs:
 
       - name: Assemble the site
         run: |
-          mkdir -p _site/img
+          mkdir -p _site/img _site/media
           cp site/index.html _site/index.html
           cp site/style.css _site/style.css
           cp site/img/*.png _site/img/
           cp docs/showcase/hero-banner.png _site/img/ 2>/dev/null || true
           cp site/og-card.png _site/og-card.png
+          # The showcase video and its animated loop.
+          cp docs/showcase/myheritic-showcase.mp4 _site/media/ 2>/dev/null || true
+          cp docs/showcase/myheritic-showcase.gif _site/media/ 2>/dev/null || true
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
